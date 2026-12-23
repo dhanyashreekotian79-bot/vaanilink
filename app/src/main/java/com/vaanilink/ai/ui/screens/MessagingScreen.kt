@@ -27,7 +27,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -70,7 +73,8 @@ import java.util.Locale
 @Composable
 fun MessagingScreen(
     viewModel: MessagingViewModel,
-    onOpenDiscovery: () -> Unit = {}
+    onOpenDiscovery: () -> Unit = {},
+    onOpenSos: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var messageInput by remember { mutableStateOf("") }
@@ -87,12 +91,32 @@ fun MessagingScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        SectionHeader(
-            title = "Peer Messaging",
-            subtitle = state.activePeerName?.let {
-                "Connected to $it via ${state.activeTransport.displayName}"
-            } ?: "No active peer connection"
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SectionHeader(
+                title = "Peer Messaging",
+                modifier = Modifier.weight(1f),
+                subtitle = state.activePeerName?.let {
+                    "Connected to $it via ${state.activeTransport.displayName}"
+                } ?: "No active peer connection"
+            )
+            Button(
+                onClick = onOpenSos,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StatusError,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = "Emergency SOS"
+                )
+                Text(" SOS")
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

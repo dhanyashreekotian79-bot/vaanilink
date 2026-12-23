@@ -27,7 +27,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +56,7 @@ import com.vaanilink.ai.ui.components.statusColorFor
 import com.vaanilink.ai.ui.navigation.Screen
 import com.vaanilink.ai.ui.theme.NavyDeep
 import com.vaanilink.ai.ui.theme.RoyalBlue
+import com.vaanilink.ai.ui.theme.StatusError
 import com.vaanilink.ai.ui.theme.VioletAccent
 import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 
@@ -85,6 +89,30 @@ fun DashboardScreen(
                         contentDescription = "Refresh transport status"
                     )
                 }
+            }
+        }
+
+        // Prominent Emergency SOS Quick Action
+        item {
+            Button(
+                onClick = { onNavigate(Screen.EmergencySos.route) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StatusError,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = "EMERGENCY SOS (OFFLINE RESCUE)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
@@ -291,6 +319,13 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                QuickNavTile(
+                    title = "Emergency SOS",
+                    subtitle = "One-tap P0 rescue alert & offline GPS",
+                    icon = Icons.Rounded.Warning,
+                    onClick = { onNavigate(Screen.EmergencySos.route) },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 QuickNavTile(
                     title = "Settings & Permissions",
                     subtitle = "Light/Dark theme, runtime permissions & build info",

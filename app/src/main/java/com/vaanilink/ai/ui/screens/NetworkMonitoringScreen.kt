@@ -62,7 +62,7 @@ fun NetworkMonitoringScreen(
         item {
             SectionHeader(
                 title = "Network Monitoring",
-                subtitle = "Measured latency, throughput, setup times, RSSI, and Room history"
+                subtitle = "Measured latency, throughput, connection times, signal strength, and history"
             )
         }
 
@@ -143,7 +143,7 @@ fun NetworkMonitoringScreen(
             item {
                 UnavailableStateBanner(
                     title = "No Persisted Transmission History",
-                    description = "Completed and failed message transmissions with measured bytes, ACK latency, and throughput are stored automatically in Room.",
+                    description = "Completed and failed message transmissions with measured bytes, ACK latency, and throughput are saved automatically.",
                     icon = Icons.Rounded.History
                 )
             }

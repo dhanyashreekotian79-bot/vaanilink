@@ -81,14 +81,23 @@ class BluetoothDiscovery(
                             (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(1L)
                     }
                     discoveryStartElapsedMs = null
+                    refreshCachedNamesFromAdapter()
                     onStateRefreshRequested()
                 }
                 BluetoothDevice.ACTION_FOUND -> {
                     val device = extractBluetoothDevice(intent) ?: return
+                    val extraName = intent.getStringExtra(BluetoothDevice.EXTRA_NAME)
+                        ?.takeIf { it.isNotBlank() }
                     val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE)
                         .toInt()
                         .takeIf { it != Short.MIN_VALUE.toInt() }
-                    upsertDevice(device, rssi, seenInLiveScan = true)
+                    upsertDevice(device, rssi, seenInLiveScan = true, extraName = extraName)
+                }
+                BluetoothDevice.ACTION_NAME_CHANGED -> {
+                    val device = extractBluetoothDevice(intent) ?: return
+                    val extraName = intent.getStringExtra(BluetoothDevice.EXTRA_NAME)
+                        ?.takeIf { it.isNotBlank() }
+                    upsertDevice(device, rssiDbm = null, seenInLiveScan = false, extraName = extraName)
                 }
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val device = extractBluetoothDevice(intent) ?: return
@@ -107,7 +116,11 @@ class BluetoothDiscovery(
                                 onPairingStatus("Pairing with $name... Confirm prompt on both devices.")
                             BluetoothDevice.BOND_BONDED -> {
                                 clearPendingPairing()
-                                onBondCompleted(addr, name)
+                                pairScope.launch {
+                                    // Give Android Bluetooth SDP cache time to populate after bonding.
+                                    delay(400L)
+                                    onBondCompleted(addr, name)
+                                }
                             }
                             BluetoothDevice.BOND_NONE -> {
                                 if (prevState == BluetoothDevice.BOND_BONDING) {
@@ -131,6 +144,7 @@ class BluetoothDiscovery(
             addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothDevice.ACTION_NAME_CHANGED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
@@ -300,22 +314,26 @@ class BluetoothDiscovery(
                 onPairingStatus("Already pairing with $resolvedName. Accept system prompt on both phones.")
                 return
             }
-            val started = device.createBond()
-            if (started) {
-                onPairingStatus("Sent Bluetooth pairing request to $resolvedName...")
-                pairTimeoutJob?.cancel()
-                pairTimeoutJob = pairScope.launch {
+            onPairingStatus("Preparing Bluetooth pairing with $resolvedName...")
+            pairTimeoutJob?.cancel()
+            pairTimeoutJob = pairScope.launch {
+                // Allow cancelDiscovery() to finish in the Bluetooth HAL before createBond().
+                delay(300L)
+                if (pendingPairAddress != address) return@launch
+                val started = runCatching { device.createBond() }.getOrDefault(false)
+                if (started) {
+                    onPairingStatus("Sent Bluetooth pairing request to $resolvedName...")
                     delay(PAIRING_TIMEOUT_MS)
                     if (pendingPairAddress == address) {
                         clearPendingPairing()
                         onDiscoveryError(
-                            "Bluetooth pairing with $resolvedName timed out. Accept the prompt on both phones and retry."
+                            "Bluetooth pairing with $resolvedName timed out. Accept the prompt on both phones or pair in BT Settings."
                         )
                     }
+                } else {
+                    clearPendingPairing()
+                    onDiscoveryError("Could not start Bluetooth pairing with $resolvedName. Try BT Settings.")
                 }
-            } else {
-                clearPendingPairing()
-                onDiscoveryError("Could not start Bluetooth pairing with $resolvedName.")
             }
         } catch (se: SecurityException) {
             clearPendingPairing()
@@ -359,13 +377,26 @@ class BluetoothDiscovery(
     }
 
     @SuppressLint("MissingPermission")
-    private fun upsertDevice(device: BluetoothDevice, rssiDbm: Int?, seenInLiveScan: Boolean) {
+    private fun upsertDevice(
+        device: BluetoothDevice,
+        rssiDbm: Int?,
+        seenInLiveScan: Boolean,
+        extraName: String? = null
+    ) {
         val address = device.address ?: return
-        val name = safeDeviceName(device)
         val paired = try {
             if (hasConnectPermission()) device.bondState == BluetoothDevice.BOND_BONDED else false
         } catch (_: SecurityException) {
             false
+        }
+        val deviceType = try {
+            if (hasConnectPermission()) device.type else BluetoothDevice.DEVICE_TYPE_UNKNOWN
+        } catch (_: SecurityException) {
+            BluetoothDevice.DEVICE_TYPE_UNKNOWN
+        }
+        // Ignore BLE-only beacons/accessories for Classic RFCOMM unless already bonded.
+        if (!paired && deviceType == BluetoothDevice.DEVICE_TYPE_LE) {
+            return
         }
         val category = deviceCategoryLabel(device)
 
@@ -378,6 +409,7 @@ class BluetoothDiscovery(
         _devices.update { current ->
             val index = current.indexOfFirst { it.address == address }
             val prev = current.getOrNull(index)
+            val name = safeDeviceName(device, extraName = extraName, existingName = prev?.name)
             val isLive = seenInLiveScan || (prev?.isLiveNearby == true)
             val isConnected = prev?.isConnected == true
             val updated = DiscoveredDevice(
@@ -404,6 +436,22 @@ class BluetoothDiscovery(
                 current + updated
             }
             sortDevices(next)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refreshCachedNamesFromAdapter() {
+        val adapter = adapterProvider() ?: return
+        if (!hasConnectPermission()) return
+        _devices.update { current ->
+            val refreshed = current.map { item ->
+                val resolved = runCatching {
+                    val remote = adapter.getRemoteDevice(item.address)
+                    safeDeviceName(remote, extraName = null, existingName = item.name)
+                }.getOrDefault(item.name)
+                if (resolved != item.name) item.copy(name = resolved) else item
+            }
+            sortDevices(refreshed)
         }
     }
 
@@ -436,10 +484,32 @@ class BluetoothDiscovery(
     }
 
     @SuppressLint("MissingPermission")
-    private fun safeDeviceName(device: BluetoothDevice): String {
+    private fun safeDeviceName(
+        device: BluetoothDevice,
+        extraName: String? = null,
+        existingName: String? = null
+    ): String {
         return try {
             if (hasConnectPermission()) {
-                device.name?.takeIf { it.isNotBlank() } ?: "Bluetooth Peer (${device.address})"
+                val aliasName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    device.alias?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                val resolved = extraName?.takeIf { it.isNotBlank() }
+                    ?: aliasName
+                    ?: device.name?.takeIf { it.isNotBlank() }
+                if (resolved != null) {
+                    resolved
+                } else if (!existingName.isNullOrBlank() &&
+                    !existingName.startsWith("Bluetooth Peer (") &&
+                    !existingName.startsWith("Bluetooth Device (") &&
+                    existingName != device.address
+                ) {
+                    existingName
+                } else {
+                    "Bluetooth Device (${device.address})"
+                }
             } else {
                 device.address ?: "Unknown Bluetooth Device"
             }

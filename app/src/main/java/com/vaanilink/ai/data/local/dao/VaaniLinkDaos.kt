@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.vaanilink.ai.data.local.entity.DeviceEntity
+import com.vaanilink.ai.data.local.entity.EmergencyAuditEntity
+import com.vaanilink.ai.data.local.entity.EmergencyIncidentEntity
 import com.vaanilink.ai.data.local.entity.ExperimentEntity
 import com.vaanilink.ai.data.local.entity.ExperimentTrialEntity
 import com.vaanilink.ai.data.local.entity.MLPredictionEntity
@@ -145,5 +147,38 @@ interface TransmissionHistoryDao {
     suspend fun insert(entity: TransmissionHistoryEntity): Long
 
     @Query("DELETE FROM transmission_history")
+    suspend fun clearAll()
+}
+
+@Dao
+interface EmergencyIncidentDao {
+    @Query("SELECT * FROM emergency_incidents ORDER BY createdAtMs DESC")
+    fun observeAll(): Flow<List<EmergencyIncidentEntity>>
+
+    @Query("SELECT * FROM emergency_incidents WHERE isActive = 1 ORDER BY createdAtMs DESC LIMIT 1")
+    fun observeActive(): Flow<EmergencyIncidentEntity?>
+
+    @Query("SELECT * FROM emergency_incidents ORDER BY createdAtMs DESC")
+    suspend fun getAllOnce(): List<EmergencyIncidentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: EmergencyIncidentEntity)
+
+    @Query("DELETE FROM emergency_incidents")
+    suspend fun clearAll()
+}
+
+@Dao
+interface EmergencyAuditDao {
+    @Query("SELECT * FROM emergency_audit_events ORDER BY timestampMs DESC LIMIT 100")
+    fun observeRecent(): Flow<List<EmergencyAuditEntity>>
+
+    @Query("SELECT * FROM emergency_audit_events ORDER BY timestampMs DESC")
+    suspend fun getAllOnce(): List<EmergencyAuditEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: EmergencyAuditEntity): Long
+
+    @Query("DELETE FROM emergency_audit_events")
     suspend fun clearAll()
 }

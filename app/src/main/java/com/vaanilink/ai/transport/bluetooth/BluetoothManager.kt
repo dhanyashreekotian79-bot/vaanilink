@@ -63,7 +63,20 @@ class BluetoothManager(
             scope.launch {
                 _events.emit(TransportEvent.ErrorOccurred(TransportType.BLUETOOTH_CLASSIC, msg))
             }
-            _state.update { it.copy(statusMessage = msg) }
+            _state.update { current ->
+                current.copy(
+                    connectionState = if (current.connectionState == TransportConnectionState.CONNECTING) {
+                        if (current.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+                            TransportConnectionState.DISCONNECTED
+                        } else {
+                            TransportConnectionState.UNAVAILABLE
+                        }
+                    } else {
+                        current.connectionState
+                    },
+                    statusMessage = msg
+                )
+            }
         },
         onPairingStatus = { status ->
             _state.update {
@@ -104,15 +117,18 @@ class BluetoothManager(
             discovery.markConnectedDevice(remoteAddress, connected = true)
             messageService.attachSocket(socket)
             _state.update { current ->
-                val matchedRssi = discovery.devices.value
+                val discoveredMatch = discovery.devices.value
                     .firstOrNull { it.address == remoteAddress }
-                    ?.rssiDbm
+                val matchedRssi = discoveredMatch?.rssiDbm
+                val resolvedName = discoveredMatch?.name
+                    ?.takeIf { !it.startsWith("Bluetooth Peer (") && !it.startsWith("Bluetooth Device (") }
+                    ?: remoteName
                 current.copy(
                     connectionState = TransportConnectionState.CONNECTED,
-                    connectedDeviceName = remoteName,
+                    connectedDeviceName = resolvedName,
                     connectedDeviceAddress = remoteAddress,
                     roleLabel = roleLabel,
-                    statusMessage = "Connected to $remoteName ($roleLabel)",
+                    statusMessage = "Connected to $resolvedName ($roleLabel)",
                     metrics = current.metrics.copy(
                         isAvailable = true,
                         discoveryTimeMs = discovery.lastDiscoveryTimeMs.value,
@@ -127,9 +143,13 @@ class BluetoothManager(
             scope.launch {
                 _events.emit(TransportEvent.ErrorOccurred(TransportType.BLUETOOTH_CLASSIC, msg))
             }
-            _state.update {
-                it.copy(
-                    connectionState = TransportConnectionState.ERROR,
+            _state.update { current ->
+                current.copy(
+                    connectionState = if (current.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+                        TransportConnectionState.DISCONNECTED
+                    } else {
+                        TransportConnectionState.UNAVAILABLE
+                    },
                     statusMessage = msg
                 )
             }

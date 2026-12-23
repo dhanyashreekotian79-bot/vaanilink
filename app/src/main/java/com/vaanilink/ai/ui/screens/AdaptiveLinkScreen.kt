@@ -35,7 +35,6 @@ import com.vaanilink.ai.data.local.entity.MLPredictionEntity
 import com.vaanilink.ai.domain.model.CommunicationMode
 import com.vaanilink.ai.domain.model.LinkMetricsSnapshot
 import com.vaanilink.ai.ml.ModelPredictionResult
-import com.vaanilink.ai.ml.PreferredMlModel
 import com.vaanilink.ai.ui.components.SectionHeader
 import com.vaanilink.ai.ui.components.StatusBadge
 import com.vaanilink.ai.ui.components.UnavailableStateBanner
@@ -62,7 +61,7 @@ fun AdaptiveLinkScreen(
         item {
             SectionHeader(
                 title = "Adaptive Link Selection",
-                subtitle = "On-device ONNX inference & transparent rule-based fallback"
+                subtitle = "Automatically recommends the best connection using live network conditions and ML models"
             )
         }
 
@@ -89,7 +88,7 @@ fun AdaptiveLinkScreen(
                         )
                     }
                     StatusBadge(
-                        label = state.mlEngineState.statusLabel,
+                        label = if (state.decision.isMlAvailable) "ML Ready" else "Rule-Based Active",
                         color = if (state.decision.isMlAvailable) StatusSuccess else StatusWarning
                     )
                 }
@@ -107,16 +106,18 @@ fun AdaptiveLinkScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Active Mode: ${state.communicationMode.label} • Selected Model: ${state.decision.selectedModelLabel} (${state.decision.modelVersion})",
+                    text = "Active Mode: ${state.communicationMode.label} • Engine: ${
+                        if (state.decision.isMlAvailable) state.decision.selectedModelLabel else "Rule-Based Policy"
+                    }",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                // Show confidence only when properly supported by a loaded ONNX model
+                // Show confidence only when properly supported by a loaded ML model
                 val confidence = state.decision.confidencePercent
                 Text(
                     text = if (state.decision.isMlAvailable && confidence != null) {
                         "Prediction Confidence: ${String.format(Locale.US, "%.1f%%", confidence)}"
                     } else {
-                        "Prediction Confidence: Not supported in rule-based fallback"
+                        "Prediction Confidence: Available once trained ML models are loaded"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -127,7 +128,7 @@ fun AdaptiveLinkScreen(
         // Decision Tree & Random Forest Model Outputs + Controls
         item {
             VaaniCard {
-                Text("Model Inference Controls", style = MaterialTheme.typography.titleMedium)
+                Text("Link Selection & Model Predictions", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text("Communication Mode", style = MaterialTheme.typography.labelLarge)
@@ -143,7 +144,7 @@ fun AdaptiveLinkScreen(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("Message Size Feature", style = MaterialTheme.typography.labelLarge)
+                Text("Message Size", style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     payloadSizes.forEach { size ->
@@ -151,19 +152,6 @@ fun AdaptiveLinkScreen(
                             selected = state.messageSizeBytes == size,
                             onClick = { viewModel.setReferenceMessageSize(size) },
                             label = { Text("$size B") }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Preferred On-Device Model", style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PreferredMlModel.entries.forEach { model ->
-                        FilterChip(
-                            selected = state.preferredModel == model,
-                            onClick = { viewModel.selectPreferredModel(model) },
-                            label = { Text(model.displayName) }
                         )
                     }
                 }
@@ -186,7 +174,7 @@ fun AdaptiveLinkScreen(
                     onClick = { viewModel.evaluateAndSave() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Log Prediction Snapshot to Room")
+                    Text("Save Recommendation Snapshot")
                 }
             }
         }
@@ -194,8 +182,8 @@ fun AdaptiveLinkScreen(
         if (!state.decision.isMlAvailable) {
             item {
                 UnavailableStateBanner(
-                    title = "ONNX Models Unavailable — Using Rule-Based Fallback",
-                    description = "Trained decision_tree.onnx and random_forest.onnx assets are not bundled yet because real physical-device experiment trials have not been collected. Deterministic Rule-Based policy is active without dummy ML predictions.",
+                    title = "ML Models Pending Training — Rule-Based Mode Active",
+                    description = "Run real two-device experiment trials to train Decision Tree and Random Forest models. Until trained models are added, Rule-Based selection uses your live Bluetooth Classic and Wi-Fi Direct measurements.",
                     icon = Icons.Rounded.Psychology
                 )
             }
@@ -260,8 +248,8 @@ fun AdaptiveLinkScreen(
         if (state.recentPredictions.isNotEmpty()) {
             item {
                 SectionHeader(
-                    title = "Stored Prediction History",
-                    subtitle = "${state.recentPredictions.size} entries in Room"
+                    title = "Saved Recommendation History",
+                    subtitle = "${state.recentPredictions.size} saved records"
                 )
             }
             items(state.recentPredictions.take(10), key = { it.id }) { item ->

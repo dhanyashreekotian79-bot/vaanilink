@@ -152,9 +152,13 @@ class WifiDirectManager(
             scope.launch {
                 _events.emit(TransportEvent.ErrorOccurred(TransportType.WIFI_DIRECT, msg))
             }
-            _state.update {
-                it.copy(
-                    connectionState = TransportConnectionState.ERROR,
+            _state.update { current ->
+                current.copy(
+                    connectionState = if (current.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED) {
+                        TransportConnectionState.DISCONNECTED
+                    } else {
+                        TransportConnectionState.UNAVAILABLE
+                    },
                     statusMessage = msg
                 )
             }
@@ -225,7 +229,12 @@ class WifiDirectManager(
         if (channel == null && wifiP2pManager != null && hasWifiDirectHardware()) {
             initializeChannel()
         }
-        val wifiEnabled = (wifiManager?.isWifiEnabled ?: true) && (p2pEnabledFromBroadcast ?: true)
+        val hardwareWifiOn = wifiManager?.isWifiEnabled
+        val wifiEnabled = when (hardwareWifiOn) {
+            false -> false
+            true -> true
+            null -> p2pEnabledFromBroadcast ?: false
+        }
         val availability = when {
             !hasWifiDirectHardware() || wifiP2pManager == null -> HardwareAvailability.NOT_SUPPORTED
             channel == null -> HardwareAvailability.NOT_SUPPORTED

@@ -8,12 +8,14 @@ import com.vaanilink.ai.data.local.VaaniLinkDatabase
 import com.vaanilink.ai.data.repository.SettingsRepository
 import com.vaanilink.ai.data.repository.TelemetryRepository
 import com.vaanilink.ai.data.repository.TransportRepository
+import com.vaanilink.ai.emergency.LocationCaptureManager
 import com.vaanilink.ai.ml.LinkSelectionEngine
 import com.vaanilink.ai.transport.bluetooth.BluetoothManager
 import com.vaanilink.ai.transport.wifidirect.WifiDirectManager
 import com.vaanilink.ai.ui.viewmodel.AdaptiveLinkViewModel
 import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 import com.vaanilink.ai.ui.viewmodel.DiscoveryViewModel
+import com.vaanilink.ai.ui.viewmodel.EmergencySosViewModel
 import com.vaanilink.ai.ui.viewmodel.ExperimentViewModel
 import com.vaanilink.ai.ui.viewmodel.MessagingViewModel
 import com.vaanilink.ai.ui.viewmodel.MlAnalyticsViewModel
@@ -33,6 +35,7 @@ class AppContainer(application: Application) {
     val telemetryRepository = TelemetryRepository(database)
     val settingsRepository = SettingsRepository(appContext)
     val linkSelectionEngine = LinkSelectionEngine()
+    val locationCaptureManager = LocationCaptureManager(appContext)
     val bluetoothManager = BluetoothManager(appContext)
     val wifiDirectManager = WifiDirectManager(appContext)
     val transportRepository = TransportRepository(
@@ -40,7 +43,8 @@ class AppContainer(application: Application) {
         wifiDirectManager = wifiDirectManager,
         database = database,
         telemetryRepository = telemetryRepository,
-        linkSelectionEngine = linkSelectionEngine
+        linkSelectionEngine = linkSelectionEngine,
+        locationCaptureManager = locationCaptureManager
     )
 
     init {
@@ -87,6 +91,11 @@ class AppContainer(application: Application) {
                     ) as T
                 modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
                     SettingsViewModel(settingsRepository) as T
+                modelClass.isAssignableFrom(EmergencySosViewModel::class.java) ->
+                    EmergencySosViewModel(
+                        repository = transportRepository,
+                        locationCaptureManager = locationCaptureManager
+                    ) as T
                 else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
         }

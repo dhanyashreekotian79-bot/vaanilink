@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
+import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -216,7 +217,15 @@ class BluetoothConnection(
     private fun safeRemoteName(device: BluetoothDevice): String {
         return try {
             if (hasConnectPermission()) {
-                device.name?.takeIf { it.isNotBlank() } ?: device.address ?: "Bluetooth Peer"
+                val aliasName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    device.alias?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                aliasName
+                    ?: device.name?.takeIf { it.isNotBlank() }
+                    ?: device.address
+                    ?: "Bluetooth Peer"
             } else {
                 device.address ?: "Bluetooth Peer"
             }

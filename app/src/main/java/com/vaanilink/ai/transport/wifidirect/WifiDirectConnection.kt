@@ -168,6 +168,7 @@ class WifiDirectConnection(
                 onSocketEstablished(clientSocket, "Group Owner", remoteIp, elapsed)
             } catch (ioe: IOException) {
                 if (currentCoroutineContext().isActive) {
+                    cleanDeadP2pGroup()
                     onError("Wi-Fi Direct Group Owner socket error: ${ioe.message}")
                 }
             } finally {
@@ -201,6 +202,7 @@ class WifiDirectConnection(
                 }
             }
             connectStartElapsedMs = null
+            cleanDeadP2pGroup()
             onError(
                 "Wi-Fi Direct Group formed with $host, but peer socket refused connection " +
                     "(${lastException?.message}). Ensure VaaniLink AI is open on the Group Owner phone."
@@ -208,14 +210,18 @@ class WifiDirectConnection(
         }
     }
 
-    fun disconnectP2pGroup() {
-        closeSocketsOnly()
+    private fun cleanDeadP2pGroup() {
         val manager = managerProvider()
         val channel = channelProvider()
         if (manager != null && channel != null) {
             runCatching { manager.cancelConnect(channel, null) }
             runCatching { manager.removeGroup(channel, null) }
         }
+    }
+
+    fun disconnectP2pGroup() {
+        closeSocketsOnly()
+        cleanDeadP2pGroup()
     }
 
     fun closeSocketsOnly() {

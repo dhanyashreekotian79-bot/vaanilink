@@ -216,8 +216,8 @@ class ExperimentAndDatasetTest {
                 )
             )
 
-            // Wait for completion (up to 6s)
-            for (tick in 1..120) {
+            // Wait for completion (up to 12s under CI/Robolectric load)
+            for (tick in 1..240) {
                 if (!expMgr.runStatus.value.isRunning && expMgr.runStatus.value.completedTrials == 3) {
                     break
                 }

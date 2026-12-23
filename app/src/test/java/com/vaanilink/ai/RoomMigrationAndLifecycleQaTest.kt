@@ -192,7 +192,8 @@ class RoomMigrationAndLifecycleQaTest {
             .addMigrations(
                 VaaniLinkDatabase.MIGRATION_1_2,
                 VaaniLinkDatabase.MIGRATION_2_3,
-                VaaniLinkDatabase.MIGRATION_3_4
+                VaaniLinkDatabase.MIGRATION_3_4,
+                VaaniLinkDatabase.MIGRATION_4_5
             )
             .allowMainThreadQueries()
             .build()
@@ -336,7 +337,7 @@ class RoomMigrationAndLifecycleQaTest {
         val primaryRoutes = com.vaanilink.ai.ui.navigation.Screen.primaryTabs.map { it.route }
         val allRoutes = com.vaanilink.ai.ui.navigation.Screen.allScreens.map { it.route }
         assertEquals(5, primaryRoutes.size)
-        assertEquals(9, allRoutes.size)
+        assertEquals(10, allRoutes.size)
         assertTrue(allRoutes.containsAll(primaryRoutes))
     }
 }

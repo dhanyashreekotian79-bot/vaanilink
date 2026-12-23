@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(
@@ -24,6 +25,7 @@ sealed class Screen(
     data object NetworkMonitoring : Screen("network_monitoring", "Network Monitor", Icons.Rounded.Speed)
     data object MlAnalytics : Screen("ml_analytics", "ML Analytics", Icons.Rounded.Insights)
     data object ExperimentMode : Screen("experiment_mode", "Experiments", Icons.Rounded.Science)
+    data object EmergencySos : Screen("emergency_sos", "Emergency SOS", Icons.Rounded.Warning)
     data object Settings : Screen("settings", "Settings", Icons.Rounded.Settings)
 
     companion object {
@@ -41,6 +43,7 @@ sealed class Screen(
                 NetworkMonitoring,
                 MlAnalytics,
                 ExperimentMode,
+                EmergencySos,
                 Settings
             )
     }

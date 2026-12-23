@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import com.vaanilink.ai.ui.screens.AdaptiveLinkScreen
 import com.vaanilink.ai.ui.screens.DashboardScreen
 import com.vaanilink.ai.ui.screens.DiscoveryScreen
+import com.vaanilink.ai.ui.screens.EmergencySosScreen
 import com.vaanilink.ai.ui.screens.ExperimentScreen
 import com.vaanilink.ai.ui.screens.MessagingScreen
 import com.vaanilink.ai.ui.screens.MlAnalyticsScreen
@@ -36,6 +37,7 @@ import com.vaanilink.ai.ui.screens.SplashScreen
 import com.vaanilink.ai.ui.viewmodel.AdaptiveLinkViewModel
 import com.vaanilink.ai.ui.viewmodel.DashboardViewModel
 import com.vaanilink.ai.ui.viewmodel.DiscoveryViewModel
+import com.vaanilink.ai.ui.viewmodel.EmergencySosViewModel
 import com.vaanilink.ai.ui.viewmodel.ExperimentViewModel
 import com.vaanilink.ai.ui.viewmodel.MessagingViewModel
 import com.vaanilink.ai.ui.viewmodel.MlAnalyticsViewModel
@@ -153,6 +155,11 @@ fun VaaniLinkNavHost(
                             launchSingleTop = true
                             restoreState = true
                         }
+                    },
+                    onOpenSos = {
+                        navController.navigate(Screen.EmergencySos.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -171,6 +178,13 @@ fun VaaniLinkNavHost(
             composable(Screen.ExperimentMode.route) {
                 val vm: ExperimentViewModel = viewModel(factory = viewModelFactory)
                 ExperimentScreen(viewModel = vm)
+            }
+            composable(Screen.EmergencySos.route) {
+                val vm: EmergencySosViewModel = viewModel(factory = viewModelFactory)
+                EmergencySosScreen(
+                    viewModel = vm,
+                    onRequestLocationPermission = onRequestPermissions
+                )
             }
             composable(Screen.Settings.route) {
                 val vm: SettingsViewModel = viewModel(factory = viewModelFactory)

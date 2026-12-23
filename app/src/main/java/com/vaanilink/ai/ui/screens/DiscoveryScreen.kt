@@ -247,7 +247,11 @@ fun DiscoveryScreen(
                     }
                     settingsResultLauncher.launch(intent)
                 },
-                secondaryActionLabel = "Discoverable"
+                secondaryActionLabel = "Discoverable",
+                onTertiaryAction = {
+                    settingsResultLauncher.launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                },
+                tertiaryActionLabel = "BT Settings"
             )
         }
 
@@ -338,15 +342,27 @@ fun DiscoveryScreen(
                     }
                     settingsResultLauncher.launch(wifiIntent)
                 },
-                enableRadioLabel = "Enable Wi-Fi"
+                enableRadioLabel = "Enable Wi-Fi",
+                onTertiaryAction = {
+                    settingsResultLauncher.launch(Intent(Settings.ACTION_WIFI_SETTINGS))
+                },
+                tertiaryActionLabel = "Wi-Fi Settings"
             )
         }
 
         if (state.wifiDirect.discoveredDevices.isEmpty()) {
             item {
                 UnavailableStateBanner(
-                    title = "No Wi-Fi Direct Peers Discovered",
-                    description = state.wifiDirect.statusMessage,
+                    title = if (state.wifiDirect.isDiscovering) {
+                        "Scanning for Wi-Fi Direct Peers..."
+                    } else {
+                        "No Wi-Fi Direct Peers Discovered"
+                    },
+                    description = if (state.wifiDirect.isDiscovering) {
+                        "Tap Scan Peers on both phones with Wi-Fi and Location enabled so they appear and can pair."
+                    } else {
+                        state.wifiDirect.statusMessage
+                    },
                     icon = Icons.Rounded.Wifi
                 )
             }
@@ -380,7 +396,9 @@ private fun TransportSectionHeader(
     onEnableRadio: (() -> Unit)? = null,
     enableRadioLabel: String = "Enable",
     onSecondaryAction: (() -> Unit)? = null,
-    secondaryActionLabel: String? = null
+    secondaryActionLabel: String? = null,
+    onTertiaryAction: (() -> Unit)? = null,
+    tertiaryActionLabel: String? = null
 ) {
     VaaniCard {
         Row(
@@ -467,6 +485,14 @@ private fun TransportSectionHeader(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(secondaryActionLabel)
+                        }
+                    }
+                    if (endpointState.hardwareAvailability == HardwareAvailability.SUPPORTED_ENABLED &&
+                        onTertiaryAction != null &&
+                        tertiaryActionLabel != null
+                    ) {
+                        OutlinedButton(onClick = onTertiaryAction) {
+                            Text(tertiaryActionLabel)
                         }
                     }
                 }

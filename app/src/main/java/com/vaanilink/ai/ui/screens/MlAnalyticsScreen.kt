@@ -95,7 +95,7 @@ fun MlAnalyticsScreen(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
-                        Text("Research Filters", style = MaterialTheme.typography.titleMedium)
+                        Text("Filters", style = MaterialTheme.typography.titleMedium)
                     }
                     OutlinedButton(onClick = { viewModel.clearFilters() }) {
                         Text("Reset")
@@ -323,15 +323,15 @@ fun MlAnalyticsScreen(
         item {
             SectionHeader(
                 title = "ML Classification Metrics",
-                subtitle = "Separated offline & on-device classifier evaluation"
+                subtitle = "Decision Tree and Random Forest classifier evaluation"
             )
         }
 
         if (dashboard.modelEvaluations.isEmpty()) {
             item {
                 UnavailableStateBanner(
-                    title = "ML Classification Evaluation Unavailable",
-                    description = "Decision Tree and Random Forest Accuracy, Precision, Recall, Macro-F1, and Confusion Matrices will populate automatically once genuine ONNX models and model_metadata.json trained on real device data are bundled.",
+                    title = "ML Classification Metrics Pending Trained Models",
+                    description = "Decision Tree and Random Forest Accuracy, Precision, Recall, Macro-F1, and Confusion Matrices will populate automatically once models trained on real two-device experiment data are added.",
                     icon = Icons.Rounded.Insights
                 )
             }
